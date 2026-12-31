@@ -1,57 +1,55 @@
-#ifndef ACCOUNTS_H
-#define ACCOUNTS_H
 #include <iostream>
-#include <list>
 #include <string>
-#include <unordered_map>
+#include "accounts.h"
+#include "cash.h"
+using namespace std;
 
-struct Account {
-    std::string pin;
-    int balance = 0;
-    int attempts = 0;
-    bool locked = false;
-    std::list<std::string> history;
-};
-
-inline std::unordered_map<std::string, Account> accounts;
-
-inline void addAccount(const std::string &card,
-                       const std::string &pin, int balance) {
-    Account a;
-    a.pin = pin;
-    a.balance = balance;
-    accounts[card] = a;
-}
-
-inline Account *login(const std::string &card,
-                      const std::string &pin) {
-    auto it = accounts.find(card);
-    if (it == accounts.end() || it->second.locked)
-        return nullptr;
-    Account &a = it->second;
-    if (a.pin != pin) {
-        a.attempts++;
-        if (a.attempts >= 3) a.locked = true;
-        return nullptr;
+int main() {
+    addAccount("1234", "1111", 5000);
+    string card, pin;
+    cout << "Card number: ";
+    cin >> card;
+    if (!accounts.count(card)) {
+        cout << "Card not found\n";
+        return 0;
     }
-    a.attempts = 0;
-    return &a;
-}
+    addCustomer(card);
+    card = nextCustomer();
 
-inline void showBalance(const Account &a) {
-    std::cout << "Balance: " << a.balance << "\n";
-}
+    Account *a = nullptr;
+    while (!a && !accounts[card].locked) {
+        cout << "PIN: ";
+        if (!(cin >> pin)) return 0;
+        a = login(card, pin);
+    }
+    if (!a) {
+        cout << "Card locked\n";
+        return 0;
+    }
 
-inline void addHistory(Account &a, const std::string &entry) {
-    a.history.push_back(entry);
-}
-
-inline void miniStatement(const Account &a) {
-    int skip = static_cast<int>(a.history.size()) - 5;
-    for (const std::string &entry : a.history) {
-        if (skip-- > 0) continue;
-        std::cout << entry << "\n";
+    openMenu("main");
+    int n;
+    while (!menus.empty()) {
+        if (menus.top() == "main") {
+            cout << "1 Balance  2 Withdraw  3 Deposit"
+                    "  4 Statement  0 Exit: ";
+            if (!(cin >> n)) break;
+            if (n == 0) goBack();
+            else if (n == 1) showBalance(*a);
+            else if (n == 2) openMenu("Withdraw");
+            else if (n == 3) openMenu("Deposit");
+            else if (n == 4) miniStatement(*a);
+        } else {
+            string type = menus.top();
+            cout << type << " amount (0 = back): ";
+            if (!(cin >> n)) break;
+            bool ok = false;
+            if (n != 0)
+                ok = type == "Withdraw"
+                         ? withdraw(a->balance, n)
+                         : deposit(a->balance, n);
+            if (ok) addHistory(*a, type + " " + to_string(n));
+            goBack();
+        }
     }
 }
-
-#endif
